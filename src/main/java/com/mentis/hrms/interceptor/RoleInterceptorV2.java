@@ -1,5 +1,6 @@
 package com.mentis.hrms.interceptor;
 
+import com.mentis.hrms.pm.security.PmPageGuard;
 import com.mentis.hrms.service.AuditService;
 import com.mentis.hrms.util.Roles;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +17,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Deny-by-default access control (REQ-2-02/03).\n * PUBLIC: exact whitelist only — no substring tricks, no prefix leaks.\n * AUTHED: session with userId (String employee business key, e.g. "EMP001"); SUPER_ADMIN bypass; PM gates preserved.\n * EVERYTHING ELSE: 403 (page) or 401 JSON (api).\n *\n * Rollout: hrms.security.mode = enforce | audit | off   (default: enforce)\n *   audit → would-deny decisions are LOGGED as WOULD_DENY and allowed (staging week 1)\n *   off   → pre-sprint behaviour (emergency rollback only)\n */
+ * Deny-by-default access control (REQ-2-02/03).
+ * PUBLIC: exact whitelist only — no substring tricks, no prefix leaks.
+ * AUTHED: session with userId (String employee business key, e.g. "EMP001"); SUPER_ADMIN bypass; PM gates preserved.
+ * EVERYTHING ELSE: 403 (page) or 401 JSON (api).
+ *
+ * Rollout: hrms.security.mode = enforce | audit | off   (default: enforce)
+ *   audit → would-deny decisions are LOGGED as WOULD_DENY and allowed (staging week 1)
+ *   off   → pre-sprint behaviour (emergency rollback only)
+ *
+ * Updated: Team leads (and lead-tier users) are now allowed into /pm/**
+ * so the "My Team" tab (/pm/12-team-lead) works for employees who lead a team.
+ */
 @Component
 public class RoleInterceptorV2 implements HandlerInterceptor {
 
@@ -30,9 +42,9 @@ public class RoleInterceptorV2 implements HandlerInterceptor {
     /** Narrow public prefixes; each may accept the methods its handler needs. */
     private static final List<String> PUBLIC_PREFIXES = List.of(
             "/css/", "/js/", "/images/", "/webjars/", "/static/", "/data/",
-            // Candidate + employee authentication surface (verified against CandidateAuthController + CandidateOnboardingController):
-            "/candidate/auth/",             // POST /candidate/auth/login, GET+POST forgot-password & reset-password
-            "/candidate/reset-password/");  // reset link landing pages
+            // Candidate + employee authentication surface
+            "/candidate/auth/",
+            "/candidate/reset-password/");
 
     private static final List<String> API_PREFIXES = List.of("/api/");
 
@@ -43,9 +55,11 @@ public class RoleInterceptorV2 implements HandlerInterceptor {
     private boolean pmOpenToAll;
 
     private final AuditService auditService;
+    private final PmPageGuard pmPageGuard;
 
-    public RoleInterceptorV2(AuditService auditService) {
+    public RoleInterceptorV2(AuditService auditService, PmPageGuard pmPageGuard) {
         this.auditService = auditService;
+        this.pmPageGuard = pmPageGuard;
     }
 
     @Override
@@ -78,9 +92,14 @@ public class RoleInterceptorV2 implements HandlerInterceptor {
         // 3) SUPER_ADMIN bypass (documented, by design)
         if (Roles.isSuperAdmin(role)) return true;
 
-        // 4) PM gates preserved from the legacy interceptor (R12)
+        // 4) PM gates — now also allows Team Leads / lead-tier users
         if (path.startsWith("/pm") || path.startsWith("/api/pm")) {
-            if (pmOpenToAll || Roles.is(role, "PM") || Roles.isHr(role)) return true;
+            if (pmOpenToAll
+                    || Roles.is(role, "PM")
+                    || Roles.isHr(role)
+                    || isPmAllowed(actorRef)) {
+                return true;
+            }
             return denyOrAudit(request, response, path, actorId, actorRef, role, "PM_FORBIDDEN",
                     HttpServletResponse.SC_FORBIDDEN);
         }
@@ -105,6 +124,20 @@ public class RoleInterceptorV2 implements HandlerInterceptor {
                     HttpServletResponse.SC_FORBIDDEN);
         }
         return true;
+    }
+
+    /**
+     * Same rules used by the "My Team" tab (PmTabInterceptor) and PmViewController.
+     * Returns true when the employee is Super Admin, PM, Team Lead, Project LEAD, or manages a project.
+     */
+    private boolean isPmAllowed(String employeeCode) {
+        if (employeeCode == null || employeeCode.isBlank()) return false;
+        try {
+            return pmPageGuard.canOpenPmByCode(employeeCode);
+        } catch (Exception e) {
+            logger.warn("PM access check failed for {}: {}", employeeCode, e.getMessage());
+            return false;
+        }
     }
 
     private boolean isPublic(String path, String method) {
