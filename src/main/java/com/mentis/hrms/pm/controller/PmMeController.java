@@ -50,11 +50,9 @@ public class PmMeController {
         boolean superAdmin = access.isSuperAdmin(userId);
         boolean pm = access.isPmRole(userId);
 
-        // STEP 7.0: explicit LEAD on any project counts as a lead, not just team leads
         boolean lead = !leadTeams.isEmpty()
                 || projectMemberRepository.existsByEmployeeIdAndRole(userId, ProjectRole.LEAD);
 
-        // owner or MANAGER on at least one project
         Set<Long> managed = access.managedProjectIds(userId);
         boolean leadTier = superAdmin || pm || lead || !managed.isEmpty();
 
@@ -66,7 +64,7 @@ public class PmMeController {
                 .avatarInitials(initials(u.fullName()))
                 .hrmsRole(u.hrmsRole() != null ? u.hrmsRole().name() : "EMPLOYEE")
                 .ownerOfProjectIds(ownedProjects)
-                .leadOfTeamIds(leadTeams)
+                .leadOfTeamIds(leadTeams)          // <-- sidebar + page use this
                 .memberOfTeamIds(memberTeams)
                 .admin(access.isAdmin(userId))
                 .canCreateProject(access.canCreateProject(userId))

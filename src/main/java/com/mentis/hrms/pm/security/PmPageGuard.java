@@ -53,25 +53,11 @@ public class PmPageGuard {
                 .map(e -> isLeadTier(e.getId())).orElse(false);
     }
 
-    public boolean isTeamLeadByCode(String employeeCode) {
-        if (employeeCode == null || employeeCode.isBlank()) return false;
-        return employeeRepository.findByEmployeeId(employeeCode)
-                .map(e -> isTeamLead(e.getId())).orElse(false);
-    }
-
-    public boolean isTeamLeadOnlyByCode(String employeeCode) {
-        if (employeeCode == null || employeeCode.isBlank()) return false;
-        return employeeRepository.findByEmployeeId(employeeCode)
-                .map(e -> isTeamLeadOnly(e.getId())).orElse(false);
-    }
-
-    /** Client Directory: Super Admin, HR, HR Manager, PM. */
     public boolean canOpenClients(Long userId) {
-        return userId != null && access.canManageClients(userId);
+        return access.isSuperAdmin(userId) || access.isAdmin(userId) || access.isPmRole(userId);
     }
 
-    /** Insights (reports): admins and the lead tier. The Budget tab has its own finance rule on the API. */
     public boolean canOpenInsights(Long userId) {
-        return userId != null && (access.isAdmin(userId) || isLeadTier(userId));
+        return isLeadTier(userId);
     }
 }

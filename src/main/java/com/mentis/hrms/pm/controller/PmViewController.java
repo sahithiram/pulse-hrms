@@ -75,7 +75,17 @@ public class PmViewController {
     /** Team Lead dashboard: only people who lead at least one team (Team.leadEmployeeId). */
     @GetMapping("/12-team-lead")
     public String teamLead(@CurrentUserId Long userId) {
-        return guard.isTeamLead(userId) ? "pm/12-team-lead" : "redirect:/pm/01-home";
+        // ---- RECOMMENDED HARDENING (replace the single return line with this) ----
+        try {
+            if (userId == null || !guard.isTeamLead(userId)) {
+                return "redirect:/pm/01-home";
+            }
+            return "pm/12-team-lead";
+        } catch (Exception e) {
+            // log.error("Failed to open team-lead page for userId={}", userId, e);
+            return "redirect:/pm/01-home";
+        }
+        // ---- original was: return guard.isTeamLead(userId) ? "pm/12-team-lead" : "redirect:/pm/01-home"; ----
     }
 
     @GetMapping("/06b-graph")

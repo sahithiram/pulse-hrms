@@ -507,25 +507,38 @@
       });
 
       // ── team picker ──
-      async function init() {
-        if (!leadIds.length) { $('pageSub').textContent = 'You do not lead a team.'; return; }
-        var names = {};
-        try { (await PM.api('GET', '/api/pm/teams/cards') || []).forEach(function (c) { names[c.id] = c.name; }); } catch (e) { /* names fall back to ids */ }
-        var sel = $('teamSel');
-        sel.innerHTML = leadIds.map(function (id) { return '<option value="' + id + '">' + PM.esc(names[id] || ('Team #' + id)) + '</option>'; }).join('');
-        var q = Number(new URLSearchParams(location.search).get('teamId'));
-        S.teamId = leadIds.indexOf(q) >= 0 ? q : leadIds[0];
-        S.teamName = names[S.teamId] || '';
-        sel.value = S.teamId;
-        sel.style.display = leadIds.length > 1 ? '' : 'none';
-        sel.addEventListener('change', function () { S.teamId = Number(sel.value); S.teamName = names[S.teamId] || ''; load(); });
-        await load();
-      }
+    async function init() {
+    if (!leadIds.length) {
+      $('pageSub').textContent = 'You do not lead a team.';
+      return;
+    }
+    var names = {};
+    try {
+      (await PM.api('GET', '/api/pm/teams/cards') || []).forEach(function (c) {
+        names[c.id] = c.name;
+      });
+    } catch (e) { /* names fall back to ids */ }
 
-      $('btnRefresh').addEventListener('click', load);
-      window.pmRefresh = load;
-      init();
+    var sel = $('teamSel');
+    sel.innerHTML = leadIds.map(function (id) {
+      return '<option value="' + id + '">' + PM.esc(names[id] || ('Team #' + id)) + '</option>';
+    }).join('');
+
+    var q = Number(new URLSearchParams(location.search).get('teamId'));
+    S.teamId = leadIds.indexOf(q) >= 0 ? q : leadIds[0];
+    S.teamName = names[S.teamId] || '';
+    sel.value = S.teamId;
+    sel.style.display = leadIds.length > 1 ? '' : 'none';
+    sel.addEventListener('change', function () {
+      S.teamId = Number(sel.value);
+      S.teamName = names[S.teamId] || '';
+      load();
     });
+    await load();
+  }
+
+  init();
+});
 </script>
 </body>
 </html>

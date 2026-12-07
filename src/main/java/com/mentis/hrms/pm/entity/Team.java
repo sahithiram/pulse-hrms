@@ -23,7 +23,7 @@ public class Team {
     private String name;
 
     @Column(name = "icon", length = 50)
-    private String icon;   // font-awesome class, e.g. "fa-server"
+    private String icon;
 
     @Column(name = "department", length = 100)
     private String department;
@@ -35,7 +35,7 @@ public class Team {
     private Long leadEmployeeId;
 
     @Column(name = "status", length = 30)
-    private String status; // on-track, at-risk, planning
+    private String status;
 
     @Column(name = "weekly_hours")
     private Integer weeklyHours;
