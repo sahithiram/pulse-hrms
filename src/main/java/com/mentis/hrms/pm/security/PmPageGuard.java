@@ -53,6 +53,14 @@ public class PmPageGuard {
                 .map(e -> isLeadTier(e.getId())).orElse(false);
     }
 
+    /** Same as isTeamLeadOnly, but from the HRMS employee code in the session. */
+    public boolean isTeamLeadOnlyByCode(String employeeCode) {
+        if (employeeCode == null || employeeCode.isBlank()) return false;
+        return employeeRepository.findByEmployeeId(employeeCode)
+                .map(e -> isTeamLeadOnly(e.getId()))
+                .orElse(false);
+    }
+
     public boolean canOpenClients(Long userId) {
         return access.isSuperAdmin(userId) || access.isAdmin(userId) || access.isPmRole(userId);
     }
